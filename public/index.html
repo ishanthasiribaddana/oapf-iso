@@ -1,0 +1,1848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OAPF – Meeting Participation Request Notice</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- html2pdf.js for PDF download -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        oapf: {
+                            navy: '#5a0a1e',
+                            blue: '#7a1a30',
+                            gold: '#c9a84c',
+                            maroon: '#800020',
+                            burgundy: '#701830',
+                            light: '#fdf6f7',
+                            border: '#d1b8b8',
+                            header: '#f5e8ea',
+                        }
+                    },
+                    fontFamily: {
+                        iso: ['"Segoe UI"', 'Tahoma', 'Geneva', 'Verdana', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white !important; }
+            .print-container { box-shadow: none !important; max-width: 100% !important; }
+        }
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: #2c4a7c;
+            box-shadow: 0 0 0 2px rgba(44, 74, 124, 0.15);
+        }
+        .iso-input {
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .toast-enter { animation: slideIn 0.3s ease-out; }
+        .toast-exit { animation: slideOut 0.3s ease-in; }
+        @keyframes slideIn { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        @keyframes slideOut { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-20px); opacity: 0; } }
+    </style>
+</head>
+<body class="bg-gray-100 font-iso min-h-screen">
+
+    <script>
+        // Check authentication on page load
+        window.onload = function() {
+            const user = JSON.parse(localStorage.getItem('oapf_user'));
+            if (!user) {
+                window.location.href = '/login.html';
+                return;
+            }
+            currentUser = user;
+            document.getElementById('mainContent').classList.remove('hidden');
+            showToast(`Welcome back, ${user.username} (${user.role})`);
+            
+            // Show/hide admin panel button based on role
+            const adminBtn = document.querySelector('button[onclick="openAdminPanel()"]');
+            if (user.role === 'admin') {
+                adminBtn.classList.remove('hidden');
+            } else {
+                adminBtn.classList.add('hidden');
+            }
+        };
+    </script>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-4 right-4 z-50 hidden">
+        <div class="bg-oapf-navy text-white px-6 py-3 rounded-lg shadow-lg flex items-center gap-3">
+            <svg class="w-5 h-5 text-oapf-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+            </svg>
+            <span id="toastMessage" class="text-sm font-medium"></span>
+        </div>
+    </div>
+
+    <!-- Combined Header -->
+    <div class="no-print bg-oapf-navy text-white sticky top-0 z-40 shadow-md">
+        <!-- Organization Header -->
+        <div class="px-6 py-4 flex items-center justify-between border-b border-white/10">
+            <div class="flex items-center gap-4">
+                <img src="oapf-logo.jpg" alt="OAPF Logo" class="h-14 w-auto object-contain">
+                <div>
+                    <h1 class="text-lg font-bold tracking-wide">OLD ANANDIANS' PROFESSIONAL FORUM (OAPF)</h1>
+                    <p class="text-oapf-gold text-xs mt-0.5 font-medium tracking-wider uppercase">Internal Memo</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-4">
+                <img src="ISO Logo.png" alt="ISO Logo" class="h-14 w-auto object-contain">
+                <img src="Ananda_logo.png" alt="Ananda College Logo" class="h-14 w-auto object-contain">
+            </div>
+        </div>
+        <!-- Toolbar -->
+        <div class="px-6 py-2 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+            <button onclick="clearFormData()" class="px-3 py-1.5 text-xs bg-red-600 hover:bg-red-700 rounded transition flex items-center gap-1.5" title="Clear all data">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                Clear
+            </button>
+            <button onclick="openAdminPanel()" class="px-3 py-1.5 text-xs bg-gray-700 hover:bg-gray-800 rounded transition flex items-center gap-1.5 hidden" title="Admin Panel">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                Admin
+            </button>
+            <button onclick="userLogout()" class="px-3 py-1.5 text-xs bg-orange-500 hover:bg-orange-600 rounded transition flex items-center gap-1.5" title="Logout">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                Logout
+            </button>
+            <button onclick="openMembersPanel()" class="px-3 py-1.5 text-xs bg-purple-600 hover:bg-purple-700 rounded transition flex items-center gap-1.5" title="Members">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                Members
+            </button>
+        </div>
+        </div>
+    </div>
+
+    <!-- Main Form Content (hidden until login) -->
+    <div id="mainContent" class="hidden">
+
+    <!-- Admin Panel -->
+    <div id="adminPanel" class="no-print hidden fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-md mx-4">
+            <div class="flex items-center justify-between px-6 py-4 border-b">
+                <h3 class="font-bold text-oapf-navy">Admin Panel</h3>
+                <button onclick="closeAdminPanel()" class="text-gray-400 hover:text-gray-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="p-6">
+                <!-- Login Form -->
+                <div id="adminLoginForm">
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Username</label>
+                        <input type="text" id="adminUsername" class="w-full border border-gray-300 rounded px-3 py-2 text-sm" placeholder="Enter username">
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                        <input type="password" id="adminPassword" class="w-full border border-gray-300 rounded px-3 py-2 text-sm" placeholder="Enter password">
+                    </div>
+                    <button onclick="adminLogin()" class="w-full bg-oapf-navy text-white py-2 rounded font-semibold hover:bg-oapf-blue transition">Login</button>
+                </div>
+                <!-- Admin Actions (hidden until logged in) -->
+                <div id="adminActions" class="hidden">
+                    <div class="bg-red-50 border border-red-200 rounded-lg p-4 mb-4">
+                        <h4 class="font-bold text-red-800 text-sm mb-2">⚠️ Danger Zone</h4>
+                        <p class="text-xs text-red-600 mb-3">Reset document number sequence. This will restart from 001.</p>
+                        <button onclick="resetDocumentSequence()" class="w-full bg-red-600 text-white py-2 rounded font-semibold hover:bg-red-700 transition">Reset Document Sequence</button>
+                    </div>
+                    <div class="bg-gray-50 border border-gray-200 rounded-lg p-4">
+                        <h4 class="font-bold text-gray-800 text-sm mb-2">Current Sequence</h4>
+                        <p id="currentSequenceDisplay" class="text-xs text-gray-600">Loading...</p>
+                    </div>
+                    <button onclick="adminLogout()" class="w-full mt-4 bg-gray-200 text-gray-700 py-2 rounded font-semibold hover:bg-gray-300 transition">Logout</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Members Panel -->
+    <div id="membersPanel" class="no-print hidden fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-4xl mx-4 max-h-[85vh] flex flex-col">
+            <div class="flex items-center justify-between px-6 py-4 border-b">
+                <h3 class="font-bold text-oapf-navy">Members Database</h3>
+                <button onclick="closeMembersPanel()" class="text-gray-400 hover:text-gray-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="p-6 flex-1 overflow-hidden flex flex-col">
+                <div class="mb-4 flex gap-2">
+                    <input type="text" id="memberSearch" class="flex-1 border border-gray-300 rounded px-3 py-2 text-sm" placeholder="Search members by first or last name..." oninput="debounceFilter()">
+                    <button onclick="importMembersToFirestore()" class="px-4 py-2 bg-green-600 text-white rounded text-sm hover:bg-green-700">Update Data</button>
+                </div>
+                <div class="overflow-y-auto flex-1 border rounded">
+                    <table class="w-full text-sm">
+                        <thead class="bg-gray-100 sticky top-0">
+                            <tr>
+                                <th class="px-3 py-2 text-left">S/No</th>
+                                <th class="px-3 py-2 text-left">Full Name</th>
+                                <th class="px-3 py-2 text-left">Title</th>
+                                <th class="px-3 py-2 text-left">First Name</th>
+                                <th class="px-3 py-2 text-left">Last Name</th>
+                                <th class="px-3 py-2 text-left">Designation</th>
+                                <th class="px-3 py-2 text-left">Contact</th>
+                                <th class="px-3 py-2 text-left">Email</th>
+                                <th class="px-3 py-2 text-left">Bank Reference</th>
+                                <th class="px-3 py-2 text-left">Date</th>
+                            </tr>
+                        </thead>
+                        <tbody id="membersList" class="divide-y">
+                        </tbody>
+                    </table>
+                </div>
+                <p id="membersCount" class="text-xs text-gray-500 mt-2"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Saved Drafts Panel -->
+    <div id="draftsPanel" class="no-print hidden fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg mx-4 max-h-[80vh] flex flex-col">
+            <div class="flex items-center justify-between px-6 py-4 border-b">
+                <h3 class="font-bold text-oapf-navy">Saved Drafts</h3>
+                <button onclick="closeDraftsPanel()" class="text-gray-400 hover:text-gray-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div id="draftsList" class="overflow-y-auto flex-1 p-4 space-y-2"></div>
+        </div>
+    </div>
+
+    <!-- Main Document -->
+    <div class="print-container max-w-4xl mx-auto my-6 bg-white shadow-lg rounded-lg">
+
+        <!-- Document Title -->
+        <div class="bg-oapf-navy/95 border-t-2 border-oapf-gold py-4 px-8">
+            <div class="flex items-center justify-center gap-8 mb-3">
+                <img src="oapf-logo.jpg" alt="OAPF Logo" class="h-12 w-auto object-contain">
+                <img src="Ananda_logo.png" alt="Ananda College Logo" class="h-12 w-auto object-contain">
+                <img src="ISO Logo.png" alt="ISO Logo" class="h-12 w-auto object-contain">
+            </div>
+            <h2 class="text-2xl font-bold text-center tracking-widest text-white uppercase">MEETING PARTICIPATION REQUEST NOTICE</h2>
+            <p class="text-center text-oapf-gold text-xs mt-1 tracking-wider font-medium">ISO 9001:2015 Controlled Document</p>
+        </div>
+
+        <!-- Document Control Information -->
+        <div class="px-8 py-5 border-b-2 border-oapf-navy/10">
+            <div class="flex items-center gap-2 mb-3">
+                <div class="w-1 h-5 bg-oapf-gold rounded-full"></div>
+                <h3 class="text-xs font-bold text-oapf-navy uppercase tracking-widest">Document Control Information</h3>
+            </div>
+            <div class="grid grid-cols-2 gap-x-8 gap-y-1 text-sm">
+                <div class="flex">
+                    <span class="text-gray-500 w-40 shrink-0 font-medium">Document No.</span>
+                    <span id="docNo" class="flex-1 border-b border-gray-300 px-1 py-0.5 text-oapf-navy font-semibold">OAPF/ADM/MPN/2026/001</span>
+                </div>
+                <div class="flex">
+                    <span class="text-gray-500 w-40 shrink-0 font-medium">ISO Reference</span>
+                    <span class="text-oapf-navy text-xs py-0.5">ISO 9001:2015 – Admin Comm. Control</span>
+                </div>
+                <div class="flex">
+                    <span class="text-gray-500 w-40 shrink-0 font-medium">Revision No.</span>
+                    <input type="text" id="revNo" value="Rev. 00" class="iso-input flex-1 border-b border-gray-300 px-1 py-0.5 text-oapf-navy bg-transparent">
+                </div>
+                <div class="flex">
+                    <span class="text-gray-500 w-40 shrink-0 font-medium">Issue Date</span>
+                    <input type="date" id="issueDate" class="iso-input flex-1 border-b border-gray-300 px-1 py-0.5 text-oapf-navy bg-transparent">
+                </div>
+                <div class="flex">
+                    <span class="text-gray-500 w-40 shrink-0 font-medium">Prepared By</span>
+                    <input type="text" id="preparedBy" value="Joint Secretaries – OAPF" class="iso-input flex-1 border-b border-gray-300 px-1 py-0.5 text-oapf-navy bg-transparent">
+                </div>
+                <div class="flex">
+                    <span class="text-gray-500 w-40 shrink-0 font-medium">Approval Authority</span>
+                    <input type="text" id="approvalAuth" value="Executive Committee" class="iso-input flex-1 border-b border-gray-300 px-1 py-0.5 text-oapf-navy bg-transparent">
+                </div>
+                <div class="flex">
+                    <span class="text-gray-500 w-40 shrink-0 font-medium">Confidentiality</span>
+                    <span class="text-xs bg-yellow-100 text-yellow-800 px-2 py-0.5 rounded font-medium">Internal Administrative Use</span>
+                </div>
+                <div class="flex">
+                    <span class="text-gray-500 w-40 shrink-0 font-medium">Distribution</span>
+                    <span class="text-xs bg-red-50 text-red-700 px-2 py-0.5 rounded font-medium">Authorized Personnel Only</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Participation Notice Banner -->
+
+        <!-- Section 1: Meeting Information -->
+        <div class="px-8 py-5">
+            <div class="flex items-center gap-2 mb-4">
+                <div class="w-7 h-7 bg-oapf-navy text-white rounded flex items-center justify-center text-xs font-bold">1</div>
+                <h3 class="text-sm font-bold text-oapf-navy uppercase tracking-wide">Meeting Information</h3>
+            </div>
+
+            <div class="space-y-4">
+                <!-- Meeting Reason -->
+                <div class="grid grid-cols-[180px_1fr] items-start gap-3">
+                    <label class="text-sm font-semibold text-gray-700 pt-1">Meeting Reason</label>
+                    <input type="text" id="meetingReason" placeholder="Enter the purpose of the meeting" class="iso-input w-full border border-gray-300 rounded px-3 py-2 text-sm bg-white">
+                </div>
+
+                <!-- Date & Time -->
+                <div class="grid grid-cols-[180px_1fr_100px_1fr] items-center gap-3">
+                    <label class="text-sm font-semibold text-gray-700">Date</label>
+                    <input type="date" id="meetingDate" class="iso-input border border-gray-300 rounded px-3 py-2 text-sm bg-white">
+                    <label class="text-sm font-semibold text-gray-700 text-right">Time</label>
+                    <input type="time" id="meetingTime" class="iso-input border border-gray-300 rounded px-3 py-2 text-sm bg-white">
+                </div>
+
+                <!-- Venue -->
+                <div class="grid grid-cols-[180px_1fr] items-center gap-3">
+                    <label class="text-sm font-semibold text-gray-700">Venue</label>
+                    <input type="text" id="venue" placeholder="Meeting location or link" class="iso-input w-full border border-gray-300 rounded px-3 py-2 text-sm bg-white">
+                </div>
+
+                <!-- Meeting Type -->
+                <div class="grid grid-cols-[180px_1fr] items-start gap-3">
+                    <label class="text-sm font-semibold text-gray-700 pt-1">Meeting Type</label>
+                    <div class="flex flex-wrap gap-4">
+                        <label class="flex items-center gap-2 cursor-pointer group">
+                            <input type="checkbox" id="typePhysical" class="w-4 h-4 text-oapf-navy rounded border-gray-300 focus:ring-oapf-blue">
+                            <span class="text-sm text-gray-700 group-hover:text-oapf-navy">Physical</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer group">
+                            <input type="checkbox" id="typeVirtual" class="w-4 h-4 text-oapf-navy rounded border-gray-300 focus:ring-oapf-blue">
+                            <span class="text-sm text-gray-700 group-hover:text-oapf-navy">Virtual</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer group">
+                            <input type="checkbox" id="typeHybrid" class="w-4 h-4 text-oapf-navy rounded border-gray-300 focus:ring-oapf-blue">
+                            <span class="text-sm text-gray-700 group-hover:text-oapf-navy">Hybrid</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer group">
+                            <input type="checkbox" id="typeEmergency" class="w-4 h-4 text-oapf-navy rounded border-gray-300 focus:ring-oapf-blue">
+                            <span class="text-sm text-gray-700 group-hover:text-oapf-navy">Emergency</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer group">
+                            <input type="checkbox" id="typeStrategic" class="w-4 h-4 text-oapf-navy rounded border-gray-300 focus:ring-oapf-blue">
+                            <span class="text-sm text-gray-700 group-hover:text-oapf-navy">Strategic</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Participation Group -->
+                <div class="grid grid-cols-[180px_1fr] items-center gap-3">
+                    <label class="text-sm font-semibold text-gray-700">Participation Group</label>
+                    <input type="text" id="participationGroup" placeholder="Committee / Team name" class="iso-input w-full border border-gray-300 rounded px-3 py-2 text-sm bg-white">
+                </div>
+
+                <!-- Participants Names -->
+                <div class="grid grid-cols-[180px_1fr] items-start gap-3">
+                    <label class="text-sm font-semibold text-gray-700 pt-1">Participants Names</label>
+                    <div class="w-full">
+                        <div id="selectedParticipants" class="flex flex-wrap gap-1 mb-2"></div>
+                        <div class="relative">
+                            <input type="text" id="participantInput" placeholder="Type first or last name to search..." class="iso-input w-full border border-gray-300 rounded px-3 py-2 text-sm bg-white" oninput="debounceParticipantSearch()" onkeydown="handleParticipantKey(event)" autocomplete="off">
+                            <div id="participantDropdown" class="hidden absolute z-40 w-full bg-white border border-gray-300 rounded-b shadow-lg max-h-48 overflow-y-auto"></div>
+                        </div>
+                        <button onclick="toggleAddMemberForm()" class="mt-1 text-xs text-blue-600 hover:text-blue-800 underline">+ Add new member</button>
+                        <div id="addMemberForm" class="hidden mt-2 p-3 bg-gray-50 border border-gray-200 rounded-lg">
+                            <p class="text-xs font-semibold text-gray-600 mb-2">Add New Member</p>
+                            <div class="grid grid-cols-2 gap-2 mb-2">
+                                <input type="text" id="newMemberFirstName" placeholder="First Name *" class="border border-gray-300 rounded px-2 py-1.5 text-sm">
+                                <input type="text" id="newMemberLastName" placeholder="Last Name *" class="border border-gray-300 rounded px-2 py-1.5 text-sm">
+                                <input type="text" id="newMemberContact" placeholder="Contact Number" class="border border-gray-300 rounded px-2 py-1.5 text-sm">
+                                <input type="email" id="newMemberEmail" placeholder="Email" class="border border-gray-300 rounded px-2 py-1.5 text-sm">
+                            </div>
+                            <div class="flex gap-2">
+                                <button onclick="saveNewMember()" class="px-3 py-1.5 bg-green-600 text-white text-xs rounded hover:bg-green-700">Save & Add</button>
+                                <button onclick="toggleAddMemberForm()" class="px-3 py-1.5 bg-gray-300 text-gray-700 text-xs rounded hover:bg-gray-400">Cancel</button>
+                            </div>
+                        </div>
+                        <textarea id="participantNames" rows="2" class="hidden iso-input w-full border border-gray-300 rounded px-3 py-2 text-sm bg-gray-50 resize-y mt-2" readonly></textarea>
+                    </div>
+                </div>
+
+                <!-- Purpose in Brief -->
+                <div class="grid grid-cols-[180px_1fr] items-start gap-3">
+                    <label class="text-sm font-semibold text-gray-700 pt-1">Purpose in Brief</label>
+                    <textarea id="purposeBrief" rows="3" placeholder="Briefly describe the purpose of the meeting" class="iso-input w-full border border-gray-300 rounded px-3 py-2 text-sm bg-white resize-y"></textarea>
+                </div>
+
+                <!-- Dress Code -->
+                <div class="grid grid-cols-[180px_1fr] items-center gap-3">
+                    <label class="text-sm font-semibold text-gray-700">Dress Code</label>
+                    <input type="text" id="dressCode" placeholder="e.g., Formal / Business Casual" class="iso-input w-full border border-gray-300 rounded px-3 py-2 text-sm bg-white">
+                </div>
+
+                <!-- Hosted By & Chaired By -->
+                <div class="grid grid-cols-[180px_1fr_100px_1fr] items-center gap-3">
+                    <label class="text-sm font-semibold text-gray-700">Hosted By</label>
+                    <input type="text" id="hostedBy" placeholder="Name / Committee" class="iso-input border border-gray-300 rounded px-3 py-2 text-sm bg-white">
+                    <label class="text-sm font-semibold text-gray-700 text-right">Chaired By</label>
+                    <input type="text" id="chairedBy" placeholder="Chairperson name" class="iso-input border border-gray-300 rounded px-3 py-2 text-sm bg-white">
+                </div>
+
+                <!-- Voluntary Participation -->
+                <div class="grid grid-cols-[180px_1fr] items-center gap-3">
+                    <label class="text-sm font-semibold text-gray-700">Voluntary Participation</label>
+                    <div class="flex gap-6">
+                        <label class="flex items-center gap-2 cursor-pointer group">
+                            <input type="radio" name="voluntary" id="volAllowed" value="allowed" class="w-4 h-4 text-oapf-navy border-gray-300 focus:ring-oapf-blue">
+                            <span class="text-sm text-gray-700 group-hover:text-oapf-navy">Allowed</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer group">
+                            <input type="radio" name="voluntary" id="volNotAllowed" value="not_allowed" class="w-4 h-4 text-oapf-navy border-gray-300 focus:ring-oapf-blue">
+                            <span class="text-sm text-gray-700 group-hover:text-oapf-navy">Not Allowed</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Divider -->
+        <div class="mx-8"><hr class="border-oapf-navy/10 border-t-2"></div>
+
+        <!-- Section 2: Special Instructions -->
+        <div class="px-8 py-5">
+            <div class="flex items-center gap-2 mb-4">
+                <div class="w-7 h-7 bg-oapf-navy text-white rounded flex items-center justify-center text-xs font-bold">2</div>
+                <h3 class="text-sm font-bold text-oapf-navy uppercase tracking-wide">Special Instructions</h3>
+            </div>
+            <div class="bg-oapf-light rounded-lg overflow-hidden">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-oapf-navy text-white">
+                            <th class="px-4 py-2 text-left w-12 font-semibold">No.</th>
+                            <th class="px-4 py-2 text-left font-semibold">Instruction</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="border-b border-gray-200">
+                            <td class="px-4 py-2.5 font-semibold text-oapf-navy">01</td>
+                            <td class="px-4 py-2.5 text-gray-700">All participants are requested to report on time and maintain professional conduct throughout the session.</td>
+                        </tr>
+                        <tr class="border-b border-gray-200 bg-white">
+                            <td class="px-4 py-2.5 font-semibold text-oapf-navy">02</td>
+                            <td class="px-4 py-2.5 text-gray-700">Any presentation materials, reports, or supporting documents shall be submitted prior to the commencement of the meeting.</td>
+                        </tr>
+                        <tr class="border-b border-gray-200">
+                            <td class="px-4 py-2.5 font-semibold text-oapf-navy">03</td>
+                            <td class="px-4 py-2.5 text-gray-700">Confidential discussions and distributed documents shall not be reproduced or circulated without prior approval.</td>
+                        </tr>
+                        <tr class="border-b border-gray-200 bg-white">
+                            <td class="px-4 py-2.5 font-semibold text-oapf-navy">04</td>
+                            <td class="px-4 py-2.5 text-gray-700">Participants unable to attend shall notify the organizing authority in advance.</td>
+                        </tr>
+                        <tr>
+                            <td class="px-4 py-2.5 font-semibold text-oapf-navy">05</td>
+                            <td class="px-4 py-2.5 text-gray-700">Attendance records and minutes of meeting shall be maintained for administrative and audit purposes.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Divider -->
+        <div class="mx-8"><hr class="border-oapf-navy/10 border-t-2"></div>
+
+        <!-- Section 3: Participation Confirmation Record -->
+        <div class="px-8 py-5">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2">
+                    <div class="w-7 h-7 bg-oapf-navy text-white rounded flex items-center justify-center text-xs font-bold">3</div>
+                    <h3 class="text-sm font-bold text-oapf-navy uppercase tracking-wide">Participation Confirmation Record</h3>
+                </div>
+                <button onclick="addParticipantRow()" class="no-print flex items-center gap-1.5 px-3 py-1.5 text-xs bg-oapf-blue text-white rounded hover:bg-blue-700 transition font-medium">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    Add Row
+                </button>
+            </div>
+            <div class="overflow-x-auto rounded-lg border border-gray-200">
+                <table class="w-full text-sm" id="participantTable">
+                    <thead>
+                        <tr class="bg-oapf-navy text-white">
+                            <th class="px-3 py-2 text-left font-semibold w-8">#</th>
+                            <th class="px-3 py-2 text-left font-semibold">Name</th>
+                            <th class="px-3 py-2 text-left font-semibold">Contact No</th>
+                            <th class="px-3 py-2 text-left font-semibold">Email</th>
+                            <th class="px-3 py-2 text-left font-semibold">Signature</th>
+                            <th class="px-3 py-2 text-center font-semibold w-10 no-print"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="participantBody">
+                        <!-- Rows added dynamically -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Divider -->
+        <div class="mx-8"><hr class="border-oapf-navy/10 border-t-2"></div>
+
+        <!-- Section 4: Authorization -->
+        <div class="px-8 py-5">
+            <div class="flex items-center gap-2 mb-4">
+                <div class="w-7 h-7 bg-oapf-navy text-white rounded flex items-center justify-center text-xs font-bold">4</div>
+                <h3 class="text-sm font-bold text-oapf-navy uppercase tracking-wide">Authorization</h3>
+            </div>
+
+            <div class="bg-oapf-light border-l-4 border-oapf-navy rounded-r-lg px-5 py-3 mb-6">
+                <p class="text-sm text-gray-700">This document is issued under the administrative communication and governance procedures of the Old Anandians' Professional Forum (OAPF).</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-12 mt-6">
+                <div class="text-center">
+                    <img src="TS Thushara Sirimanna Signature.jpg" alt="AVM. Thushara Sirimanna Signature" class="h-16 mx-auto mb-2 object-contain">
+                    <p class="font-bold text-oapf-navy text-sm">AVM. Thushara Sirimanna</p>
+                    <p class="text-xs text-gray-600">Joint Secretary</p>
+                    <p class="text-xs text-gray-500">Old Anandians' Professional Forum (OAPF)</p>
+                </div>
+                <div class="text-center">
+                    <img src="Ishantha Siribaddana Signature.png" alt="Dr. Ishantha Siribaddana Signature" class="h-16 mx-auto mb-2 object-contain">
+                    <p class="font-bold text-oapf-navy text-sm">Dr. Ishantha Siribaddana</p>
+                    <p class="text-xs text-gray-600">Joint Secretary</p>
+                    <p class="text-xs text-gray-500">Old Anandians' Professional Forum (OAPF)</p>
+                </div>
+            </div>
+            
+            <div class="mt-6 text-center no-print flex items-center justify-center gap-3">
+                <button id="saveBtn" onclick="saveToDatabase()" class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded font-semibold transition flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
+                    <span id="saveBtnText">Save</span>
+                </button>
+                <button id="newBtn" onclick="prepareNewDocument()" class="px-6 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded font-semibold transition flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    New
+                </button>
+                <button onclick="downloadPDF()" class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded font-semibold transition flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    Download PDF
+                </button>
+                <button onclick="printForm()" class="px-6 py-2.5 bg-white text-oapf-navy hover:bg-gray-200 rounded font-semibold transition flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                    Print
+                </button>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="bg-oapf-navy text-white px-8 py-4 mt-4">
+            <div class="flex items-center justify-between text-xs">
+                <div>
+                    <p class="font-semibold no-print">Powered by Java Institute Holdings (Pvt) Ltd.</p>
+                </div>
+                <div class="text-right">
+                    <p class="text-oapf-gold font-semibold">CONTROLLED DOCUMENT</p>
+                    <p class="text-gray-400 mt-0.5">Unauthorized duplication, amendment or disclosure is prohibited.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Document End Marker -->
+        <div class="text-center py-3 bg-gray-50 border-t">
+            <span class="text-xs text-gray-400 font-semibold tracking-widest uppercase">— End of Document —</span>
+        </div>
+    </div>
+
+    <!-- Auto-save indicator -->
+    <div class="no-print text-center py-4 text-xs text-gray-400">
+        <span id="autoSaveStatus">Auto-save: Data will be saved to browser localStorage</span>
+    </div>
+    </div> <!-- End of mainContent -->
+
+    <script>
+        // =====================================================
+        // FIREBASE CONFIGURATION
+        // =====================================================
+        // TODO: Replace with your Firebase project configuration
+        // Get your config from: Firebase Console > Project Settings > General > Your Apps
+        const firebaseConfig = {
+            apiKey: "AIzaSyAhP4or9cijGIrhOUsIuIXmvp209ihCUBC",
+            authDomain: "oapf-iso-project.firebaseapp.com",
+            projectId: "oapf-iso-project",
+            storageBucket: "oapf-iso-project.appspot.com",
+            messagingSenderId: "237447819297",
+            appId: "1:237447819297:web:00306f2f48b46f7033f360"
+        };
+
+        // Initialize Firebase
+        let db = null;
+        let useFirebase = false;
+        try {
+            if (firebaseConfig.apiKey !== "YOUR_API_KEY_HERE") {
+                firebase.initializeApp(firebaseConfig);
+                db = firebase.firestore();
+                useFirebase = true;
+                console.log('Firebase initialized successfully');
+            } else {
+                console.warn('Firebase config not set - using localStorage only');
+            }
+        } catch (error) {
+            console.error('Firebase initialization error:', error);
+            useFirebase = false;
+        }
+
+        // =====================================================
+        // STORAGE KEYS (localStorage fallback)
+        // =====================================================
+        const STORAGE_KEY = 'oapf_meeting_participation';
+        const DRAFTS_KEY = 'oapf_meeting_drafts';
+        const FIREBASE_COLLECTION = 'meeting_participations';
+        const DOC_SEQUENCE_COLLECTION = 'document_sequences';
+        const DOC_SEQUENCE_DOC = 'mpn_2026';
+
+        // =====================================================
+        // FORM FIELD IDS (for serialization)
+        // =====================================================
+        const TEXT_FIELDS = [
+            'docNo', 'revNo', 'issueDate', 'preparedBy', 'approvalAuth',
+            'meetingReason', 'meetingDate', 'meetingTime', 'venue',
+            'participationGroup', 'participantNames', 'purposeBrief',
+            'dressCode', 'hostedBy', 'chairedBy'
+        ];
+
+        const CHECKBOX_FIELDS = [
+            'typePhysical', 'typeVirtual', 'typeHybrid', 'typeEmergency', 'typeStrategic'
+        ];
+
+        // =====================================================
+        // INITIALIZE
+        // =====================================================
+        document.addEventListener('DOMContentLoaded', () => {
+            // Set default issue date to today
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('issueDate').value = today;
+
+            // Add initial participant rows
+            for (let i = 0; i < 5; i++) addParticipantRow();
+
+            // Pre-load members data from Firestore for autocomplete
+            loadParticipantMembers();
+
+            // Load next document number from Firestore
+            getNextDocumentNumber().then(nextDocNo => {
+                document.getElementById('docNo').textContent = nextDocNo;
+            }).catch(err => {
+                console.error('Error loading next document number:', err);
+                // Keep default if fetch fails
+            });
+
+            // Try auto-load last saved data
+            const lastData = localStorage.getItem(STORAGE_KEY);
+            if (lastData) {
+                try {
+                    const parsed = JSON.parse(lastData);
+                    populateForm(parsed);
+                    updateAutoSaveStatus('Last draft loaded');
+                } catch (e) {
+                    console.warn('Could not auto-load saved data:', e);
+                }
+            }
+
+            // Auto-save on input change (debounced)
+            let autoSaveTimer;
+            document.addEventListener('input', () => {
+                clearTimeout(autoSaveTimer);
+                autoSaveTimer = setTimeout(() => {
+                    const data = collectFormData();
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+                    if (useFirebase && db) {
+                        autoSaveToFirebase(data);
+                    }
+                    updateAutoSaveStatus(useFirebase ? 'Auto-saved (Firebase)' : 'Auto-saved (local)');
+                }, 1500);
+            });
+        });
+
+        // =====================================================
+        // PARTICIPANT TABLE MANAGEMENT
+        // =====================================================
+        let participantRowCount = 0;
+
+        function addParticipantRow() {
+            participantRowCount++;
+            const rowId = `pRow_${participantRowCount}`;
+            const dropdownId = `pDropdown_${participantRowCount}`;
+            const tbody = document.getElementById('participantBody');
+            const row = document.createElement('tr');
+            row.className = participantRowCount % 2 === 0 ? 'bg-white border-b border-gray-100' : 'bg-gray-50/50 border-b border-gray-100';
+            row.id = rowId;
+            row.innerHTML = `
+                <td class="px-3 py-1.5 text-gray-500 font-medium text-center">${String(participantRowCount).padStart(2, '0')}</td>
+                <td class="px-2 py-1 relative">
+                    <input type="text" class="p-name iso-input w-full border border-gray-200 rounded px-2 py-1.5 text-sm bg-white" placeholder="Full name" oninput="debounceRowSearch('${rowId}', '${dropdownId}')" onkeydown="handleRowKey(event, '${rowId}', '${dropdownId}')" autocomplete="off">
+                    <div id="${dropdownId}" class="hidden fixed z-[9999] bg-white border border-gray-300 rounded-b shadow-lg max-h-40 overflow-y-auto min-w-[200px]"></div>
+                </td>
+                <td class="px-2 py-1"><input type="text" class="p-contact iso-input w-full border border-gray-200 rounded px-2 py-1.5 text-sm bg-white" placeholder="Phone"></td>
+                <td class="px-2 py-1"><input type="text" class="p-email iso-input w-full border border-gray-200 rounded px-2 py-1.5 text-sm bg-white" placeholder="Email"></td>
+                <td class="px-2 py-1"><input type="text" class="p-signature iso-input w-full border border-gray-200 rounded px-2 py-1.5 text-sm bg-white" placeholder="Signature"></td>
+                <td class="px-2 py-1 text-center no-print">
+                    <button onclick="removeParticipantRow('${rowId}')" class="text-red-400 hover:text-red-600 transition" title="Remove row">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </td>
+            `;
+            tbody.appendChild(row);
+        }
+
+        let rowSearchTimeouts = {};
+        let rowHighlightIndex = {};
+
+        function debounceRowSearch(rowId, dropdownId) {
+            clearTimeout(rowSearchTimeouts[rowId]);
+            rowSearchTimeouts[rowId] = setTimeout(() => searchRowParticipant(rowId, dropdownId), 200);
+        }
+
+        function searchRowParticipant(rowId, dropdownId) {
+            const row = document.getElementById(rowId);
+            const input = row.querySelector('.p-name');
+            const dropdown = document.getElementById(dropdownId);
+            const term = input.value.toLowerCase().trim();
+
+            if (term.length < 1) {
+                dropdown.classList.add('hidden');
+                rowHighlightIndex[rowId] = -1;
+                return;
+            }
+
+            loadParticipantMembers().then(() => {
+                const matches = participantMembers.filter(m =>
+                    (m.firstName && m.firstName.toLowerCase().includes(term)) ||
+                    (m.lastName && m.lastName.toLowerCase().includes(term)) ||
+                    (m.fullName && m.fullName.toLowerCase().includes(term))
+                );
+
+                // Deduplicate by firstName + lastName combination
+                const uniqueMatches = [];
+                const seen = new Set();
+                for (const m of matches) {
+                    const key = `${m.firstName || ''}_${m.lastName || ''}`.toLowerCase();
+                    if (!seen.has(key)) {
+                        seen.add(key);
+                        uniqueMatches.push(m);
+                    }
+                }
+
+                const finalMatches = uniqueMatches.slice(0, 8);
+
+                if (finalMatches.length === 0) {
+                    dropdown.classList.add('hidden');
+                    rowHighlightIndex[rowId] = -1;
+                    return;
+                }
+
+                rowHighlightIndex[rowId] = -1;
+                dropdown.innerHTML = finalMatches.map((m, i) => {
+                    const displayName = `${m.title || ''} ${m.firstName || ''} ${m.lastName || ''}`.trim();
+                    const contact = m.contactNumber || m.email || '';
+                    return `<div class="px-3 py-2 cursor-pointer hover:bg-oapf-light text-sm border-b border-gray-100" data-index="${i}" onclick="selectRowMember('${rowId}', '${dropdownId}', ${i})">
+                        <span class="font-medium">${escapeHtml(displayName)}</span>
+                        ${contact ? '<span class="text-gray-400 text-xs ml-1">' + escapeHtml(contact) + '</span>' : ''}
+                    </div>`;
+                }).join('');
+                dropdown._matches = finalMatches;
+                
+                // Position dropdown below input
+                const rect = input.getBoundingClientRect();
+                dropdown.style.top = (rect.bottom + 2) + 'px';
+                dropdown.style.left = rect.left + 'px';
+                dropdown.style.width = rect.width + 'px';
+                
+                dropdown.classList.remove('hidden');
+            });
+        }
+
+        function handleRowKey(event, rowId, dropdownId) {
+            const dropdown = document.getElementById(dropdownId);
+            const items = dropdown.querySelectorAll('[data-index]');
+            if (!items.length) return;
+
+            if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                rowHighlightIndex[rowId] = Math.min((rowHighlightIndex[rowId] || -1) + 1, items.length - 1);
+                highlightRowItem(rowId, dropdownId);
+            } else if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                rowHighlightIndex[rowId] = Math.max((rowHighlightIndex[rowId] || 0) - 1, 0);
+                highlightRowItem(rowId, dropdownId);
+            } else if (event.key === 'Enter') {
+                event.preventDefault();
+                const idx = rowHighlightIndex[rowId];
+                if (idx >= 0 && idx < items.length) {
+                    selectRowMember(rowId, dropdownId, idx);
+                }
+            } else if (event.key === 'Escape') {
+                dropdown.classList.add('hidden');
+            }
+        }
+
+        function highlightRowItem(rowId, dropdownId) {
+            const dropdown = document.getElementById(dropdownId);
+            const items = dropdown.querySelectorAll('[data-index]');
+            items.forEach((item, i) => {
+                if (i === rowHighlightIndex[rowId]) {
+                    item.classList.add('bg-oapf-light');
+                    item.scrollIntoView({ block: 'nearest' });
+                } else {
+                    item.classList.remove('bg-oapf-light');
+                }
+            });
+        }
+
+        function selectRowMember(rowId, dropdownId, matchIndex) {
+            const dropdown = document.getElementById(dropdownId);
+            const matches = dropdown._matches;
+            if (!matches || !matches[matchIndex]) return;
+
+            const m = matches[matchIndex];
+            const row = document.getElementById(rowId);
+            const displayName = `${m.title || ''} ${m.firstName || ''} ${m.lastName || ''}`.trim();
+
+            // Check for duplicate names in other rows
+            const allRows = document.querySelectorAll('#participantBody tr');
+            for (const otherRow of allRows) {
+                if (otherRow.id !== rowId) {
+                    const otherName = otherRow.querySelector('.p-name')?.value?.trim();
+                    if (otherName === displayName) {
+                        showToast('This participant is already in the table');
+                        dropdown.classList.add('hidden');
+                        rowHighlightIndex[rowId] = -1;
+                        return;
+                    }
+                }
+            }
+
+            row.querySelector('.p-name').value = displayName;
+            row.querySelector('.p-contact').value = m.contactNumber || '';
+            row.querySelector('.p-email').value = m.email || '';
+
+            dropdown.classList.add('hidden');
+            rowHighlightIndex[rowId] = -1;
+        }
+
+        function removeParticipantRow(rowId) {
+            const row = document.getElementById(rowId);
+            if (row) row.remove();
+            renumberParticipantRows();
+        }
+
+        function renumberParticipantRows() {
+            const rows = document.querySelectorAll('#participantBody tr');
+            rows.forEach((row, idx) => {
+                row.querySelector('td').textContent = String(idx + 1).padStart(2, '0');
+            });
+        }
+
+        // =====================================================
+        // DATA COLLECTION & POPULATION
+        // =====================================================
+        function collectFormData() {
+            const data = {};
+
+            // Text fields
+            TEXT_FIELDS.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    if (id === 'docNo') {
+                        data[id] = el.textContent;
+                    } else {
+                        data[id] = el.value;
+                    }
+                }
+            });
+
+            // Checkboxes
+            CHECKBOX_FIELDS.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) data[id] = el.checked;
+            });
+
+            // Radio
+            const volAllowed = document.getElementById('volAllowed');
+            const volNotAllowed = document.getElementById('volNotAllowed');
+            data.voluntary = volAllowed?.checked ? 'allowed' : volNotAllowed?.checked ? 'not_allowed' : '';
+
+            // Participant rows
+            data.participants = [];
+            const rows = document.querySelectorAll('#participantBody tr');
+            rows.forEach(row => {
+                data.participants.push({
+                    name: row.querySelector('.p-name')?.value || '',
+                    designation: row.querySelector('.p-designation')?.value || '',
+                    contact: row.querySelector('.p-contact')?.value || '',
+                    signature: row.querySelector('.p-signature')?.value || ''
+                });
+            });
+
+            data.savedAt = new Date().toISOString();
+            return data;
+        }
+
+        function populateForm(data) {
+            if (!data) return;
+
+            // Text fields
+            TEXT_FIELDS.forEach(id => {
+                const el = document.getElementById(id);
+                if (el && data[id] !== undefined) {
+                    if (id === 'docNo') {
+                        el.textContent = data[id];
+                    } else {
+                        el.value = data[id];
+                    }
+                }
+            });
+
+            // Checkboxes
+            CHECKBOX_FIELDS.forEach(id => {
+                const el = document.getElementById(id);
+                if (el && data[id] !== undefined) el.checked = data[id];
+            });
+
+            // Radio
+            if (data.voluntary === 'allowed') {
+                document.getElementById('volAllowed').checked = true;
+            } else if (data.voluntary === 'not_allowed') {
+                document.getElementById('volNotAllowed').checked = true;
+            }
+
+            // Participant rows
+            if (data.participants && data.participants.length > 0) {
+                const tbody = document.getElementById('participantBody');
+                tbody.innerHTML = '';
+                participantRowCount = 0;
+                data.participants.forEach(p => {
+                    addParticipantRow();
+                    const lastRow = tbody.lastElementChild;
+                    lastRow.querySelector('.p-name').value = p.name || '';
+                    lastRow.querySelector('.p-contact').value = p.contact || '';
+                    lastRow.querySelector('.p-email').value = p.email || '';
+                    lastRow.querySelector('.p-signature').value = p.signature || '';
+                });
+            }
+            
+            // Ensure at least 5 rows always exist
+            const currentRows = document.querySelectorAll('#participantBody tr').length;
+            for (let i = currentRows; i < 5; i++) {
+                addParticipantRow();
+            }
+        }
+
+        // =====================================================
+        // DOCUMENT NUMBER GENERATION
+        // =====================================================
+        async function getNextDocumentNumber() {
+            if (!useFirebase || !db) {
+                // Fallback to localStorage for local development
+                const currentNum = parseInt(localStorage.getItem('doc_sequence_2026') || '0');
+                const nextNum = currentNum + 1;
+                localStorage.setItem('doc_sequence_2026', nextNum.toString());
+                return `OAPF/ADM/MPN/2026/${String(nextNum).padStart(3, '0')}`;
+            }
+
+            try {
+                // Use Firestore transaction for atomic increment
+                const docRef = db.collection(DOC_SEQUENCE_COLLECTION).doc(DOC_SEQUENCE_DOC);
+                const result = await db.runTransaction(async (transaction) => {
+                    const doc = await transaction.get(docRef);
+                    let currentNum = 0;
+
+                    if (doc.exists) {
+                        currentNum = doc.data().sequence || 0;
+                    }
+
+                    const nextNum = currentNum + 1;
+
+                    // Create or update the sequence document
+                    transaction.set(docRef, {
+                        sequence: nextNum,
+                        lastUpdated: firebase.firestore.FieldValue.serverTimestamp()
+                    }, { merge: true });
+
+                    return nextNum;
+                });
+
+                return `OAPF/ADM/MPN/2026/${String(result).padStart(3, '0')}`;
+            } catch (error) {
+                console.error('Error getting document number:', error);
+                // Fallback to localStorage
+                const currentNum = parseInt(localStorage.getItem('doc_sequence_2026') || '0');
+                const nextNum = currentNum + 1;
+                localStorage.setItem('doc_sequence_2026', nextNum.toString());
+                return `OAPF/ADM/MPN/2026/${String(nextNum).padStart(3, '0')}`;
+            }
+        }
+
+        // =====================================================
+        // SAVE / LOAD / CLEAR
+        // =====================================================
+        async function saveFormData() {
+            const data = collectFormData();
+            const draftName = data.meetingReason
+                ? data.meetingReason.substring(0, 50)
+                : `Draft – ${new Date().toLocaleDateString()}`;
+
+            // Auto-generate document number if not provided
+            if (!data.docNo || data.docNo.trim() === '') {
+                data.docNo = await getNextDocumentNumber();
+                document.getElementById('docNo').textContent = data.docNo;
+                showToast(`Document No. generated: ${data.docNo}`);
+            }
+
+            // Save to current working copy (localStorage)
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+
+            // Save to drafts list (localStorage)
+            let drafts = JSON.parse(localStorage.getItem(DRAFTS_KEY) || '[]');
+            const draftId = Date.now();
+            drafts.unshift({
+                id: draftId,
+                name: draftName,
+                data: data,
+                savedAt: data.savedAt
+            });
+            // Keep max 20 drafts
+            if (drafts.length > 20) drafts = drafts.slice(0, 20);
+            localStorage.setItem(DRAFTS_KEY, JSON.stringify(drafts));
+
+            // Save to Firebase
+            if (useFirebase && db) {
+                try {
+                    await db.collection(FIREBASE_COLLECTION).doc(draftId.toString()).set({
+                        id: draftId,
+                        name: draftName,
+                        data: data,
+                        savedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                    showToast('Draft saved to Firebase');
+                } catch (error) {
+                    console.error('Firebase save error:', error);
+                    showToast('Draft saved locally (Firebase error)');
+                }
+            } else {
+                showToast('Draft saved locally');
+            }
+
+            updateAutoSaveStatus(useFirebase ? 'Saved (Firebase)' : 'Saved (local)');
+        }
+
+        async function saveToDatabase() {
+            const data = collectFormData();
+            const saveBtn = document.getElementById('saveBtn');
+            const saveBtnText = document.getElementById('saveBtnText');
+
+            // Validate required fields
+            if (!data.meetingReason || !data.meetingDate) {
+                showToast('Please fill required fields (Meeting Reason and Date)');
+                return;
+            }
+
+            // Show loading state
+            saveBtn.disabled = true;
+            saveBtn.classList.add('opacity-75', 'cursor-not-allowed');
+            saveBtnText.textContent = 'Saving...';
+
+            try {
+                // Generate document number
+                const docNo = await getNextDocumentNumber();
+                data.docNo = docNo;
+                document.getElementById('docNo').textContent = docNo;
+
+                // Save to Firestore
+                if (useFirebase && db) {
+                    const docId = Date.now();
+                    await db.collection(FIREBASE_COLLECTION).doc(docId.toString()).set({
+                        id: docId,
+                        documentNumber: docNo,
+                        data: data,
+                        savedAt: firebase.firestore.FieldValue.serverTimestamp(),
+                        savedBy: currentUser ? currentUser.username : 'unknown'
+                    });
+                    showToast(`Document saved to database: ${docNo}`);
+
+                    // Download PDF
+                    downloadPDF();
+
+                    // Restore button state
+                    saveBtn.disabled = false;
+                    saveBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+                    saveBtnText.textContent = 'Save';
+                    
+                    showToast('Use "New" button to prepare next document');
+                } else {
+                    showToast('Firebase not available');
+                    // Restore button state
+                    saveBtn.disabled = false;
+                    saveBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+                    saveBtnText.textContent = 'Save';
+                }
+            } catch (error) {
+                console.error('Save to database error:', error);
+                showToast('Error saving to database');
+                // Restore button state on error
+                saveBtn.disabled = false;
+                saveBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+                saveBtnText.textContent = 'Save';
+            }
+        }
+
+        async function prepareNewDocument() {
+            const newBtn = document.getElementById('newBtn');
+            const newBtnText = document.getElementById('newBtnText');
+            
+            // Show loading state
+            newBtn.disabled = true;
+            newBtn.classList.add('opacity-75', 'cursor-not-allowed');
+            
+            try {
+                // Generate next document number
+                const nextDocNo = await getNextDocumentNumber();
+                
+                // Clear form
+                TEXT_FIELDS.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) {
+                        if (id === 'docNo') {
+                            el.textContent = nextDocNo;
+                        } else if (id === 'issueDate') {
+                            el.value = new Date().toISOString().split('T')[0];
+                        } else {
+                            el.value = '';
+                        }
+                    }
+                });
+                CHECKBOX_FIELDS.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.checked = false;
+                });
+                document.getElementById('volAllowed').checked = false;
+                document.getElementById('volNotAllowed').checked = false;
+
+                // Reset participant table
+                const tbody = document.getElementById('participantBody');
+                tbody.innerHTML = '';
+                participantRowCount = 0;
+                for (let i = 0; i < 5; i++) addParticipantRow();
+
+                // Reset defaults
+                document.getElementById('revNo').value = 'Rev. 00';
+                document.getElementById('preparedBy').value = 'Joint Secretaries – OAPF';
+                document.getElementById('approvalAuth').value = 'Executive Committee';
+
+                localStorage.removeItem(STORAGE_KEY);
+                showToast(`New document prepared: ${nextDocNo}`);
+                updateAutoSaveStatus('New Document');
+            } catch (error) {
+                console.error('Error preparing new document:', error);
+                showToast('Error preparing new document');
+            } finally {
+                // Restore button state
+                newBtn.disabled = false;
+                newBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+            }
+        }
+
+async function loadSavedData() {
+    const panel = document.getElementById('draftsPanel');
+    const list = document.getElementById('draftsList');
+
+    // Show loading state
+    list.innerHTML = '<p class="text-center text-gray-500 py-8">Loading drafts...</p>';
+    panel.classList.remove('hidden');
+
+    let drafts = [];
+
+    if (useFirebase && db) {
+        try {
+            const snapshot = await db.collection(FIREBASE_COLLECTION)
+                .orderBy('savedAt', 'desc')
+                .limit(20)
+                .get();
+            
+            drafts = snapshot.docs.map(doc => ({
+                id: doc.data().id,
+                name: doc.data().name,
+                data: doc.data().data,
+                savedAt: doc.data().savedAt?.toDate() || new Date()
+            }));
+        } catch (error) {
+            console.error('Firebase load error:', error);
+            // Fallback to localStorage
+            drafts = JSON.parse(localStorage.getItem(DRAFTS_KEY) || '[]');
+            showToast('Using local drafts (Firebase error)');
+        }
+    }
+
+    if (drafts.length === 0) {
+        list.innerHTML = '<p class="text-center text-gray-500 py-8">No saved drafts found.</p>';
+    } else {
+        list.innerHTML = drafts.map((d, i) => `
+            <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition">
+                <div class="flex-1 min-w-0">
+                    <p class="text-sm font-semibold text-gray-800 truncate">${escapeHtml(d.name)}</p>
+                    <p class="text-xs text-gray-500 mt-0.5">${new Date(d.savedAt).toLocaleString()}</p>
+                </div>
+                <div class="flex gap-2 ml-3">
+                    <button onclick="loadDraft(${d.id})" class="px-3 py-1 text-xs bg-oapf-navy text-white rounded hover:bg-oapf-blue transition">Load</button>
+                    <button onclick="deleteDraft(${d.id})" class="px-3 py-1 text-xs bg-red-500 text-white rounded hover:bg-red-600 transition">Delete</button>
+                </div>
+            </div>
+        `).join('');
+    }
+}
+
+function loadDraft(id) {
+    const drafts = JSON.parse(localStorage.getItem(DRAFTS_KEY) || '[]');
+    const draft = drafts.find(d => d.id === id);
+    if (draft) {
+        populateForm(draft.data);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(draft.data));
+        showToast('Draft loaded');
+        closeDraftsPanel();
+    }
+}
+
+async function deleteDraft(id) {
+            // Delete from localStorage
+            let drafts = JSON.parse(localStorage.getItem(DRAFTS_KEY) || '[]');
+            drafts = drafts.filter(d => d.id !== id);
+            localStorage.setItem(DRAFTS_KEY, JSON.stringify(drafts));
+
+            // Delete from Firebase
+            if (useFirebase && db) {
+                try {
+                    await db.collection(FIREBASE_COLLECTION).doc(id.toString()).delete();
+                } catch (error) {
+                    console.error('Firebase delete error:', error);
+                }
+            }
+
+            loadSavedData(); // Refresh list
+            showToast('Draft deleted');
+        }
+
+        function clearFormData() {
+            if (!confirm('Are you sure you want to clear all form data? This will not delete saved drafts.')) return;
+
+            TEXT_FIELDS.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
+            });
+            CHECKBOX_FIELDS.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.checked = false;
+            });
+            document.getElementById('volAllowed').checked = false;
+            document.getElementById('volNotAllowed').checked = false;
+
+            // Reset participant table
+            const tbody = document.getElementById('participantBody');
+            tbody.innerHTML = '';
+            participantRowCount = 0;
+            for (let i = 0; i < 5; i++) addParticipantRow();
+
+            // Reset defaults (keep document number unchanged)
+            document.getElementById('revNo').value = 'Rev. 00';
+            document.getElementById('preparedBy').value = 'Joint Secretaries – OAPF';
+            document.getElementById('approvalAuth').value = 'Executive Committee';
+            document.getElementById('issueDate').value = new Date().toISOString().split('T')[0];
+
+            localStorage.removeItem(STORAGE_KEY);
+            showToast('Form cleared');
+            updateAutoSaveStatus('Cleared');
+        }
+
+        // =====================================================
+        // EXPORT JSON
+        // =====================================================
+        function exportJSON() {
+            const data = collectFormData();
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `OAPF_Meeting_${data.meetingDate || 'draft'}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Exported as JSON');
+        }
+
+        // =====================================================
+        // PRINT
+        // =====================================================
+        function printForm() {
+            window.print();
+        }
+
+        // =====================================================
+        // DOWNLOAD PDF
+        // =====================================================
+        function downloadPDF() {
+            showToast('Generating PDF...');
+            const element = document.querySelector('.print-container');
+            const data = collectFormData();
+            const filename = data.meetingReason
+                ? `OAPF_Meeting_${data.meetingReason.substring(0, 30).replace(/[^a-zA-Z0-9]/g, '_')}.pdf`
+                : `OAPF_Meeting_Request_${new Date().toISOString().slice(0,10)}.pdf`;
+
+            // Hide no-print elements before capture
+            const noPrintEls = element.querySelectorAll('.no-print');
+            noPrintEls.forEach(el => el.style.display = 'none');
+            
+            // Clear signature fields and remove placeholder for PDF
+            const sigFields = element.querySelectorAll('.p-signature');
+            const sigOriginalValues = [];
+            sigFields.forEach(el => {
+                sigOriginalValues.push(el.value);
+                el.value = '';
+                el.placeholder = '';
+                el.style.borderBottom = '1px solid #ccc';
+                el.style.border = 'none';
+                el.style.borderBottom = '1px solid #999';
+            });
+
+            // Temporarily adjust styles for proper PDF capture
+            element.style.overflow = 'visible';
+            element.style.maxWidth = 'none';
+            element.style.width = '210mm';
+
+            const opt = {
+                margin:       [5, 5, 5, 5],
+                filename:     filename,
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true, letterRendering: true, logging: false, allowTaint: true, scrollY: 0, scrollX: 0, width: element.offsetWidth, height: element.offsetHeight },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                pagebreak:    { mode: ['avoid-all', 'css', 'legacy'] }
+            };
+
+            html2pdf().set(opt).from(element).save().then(() => {
+                // Restore elements
+                noPrintEls.forEach(el => el.style.display = '');
+                element.style.overflow = '';
+                element.style.maxWidth = '';
+                element.style.width = '';
+                // Restore signature fields
+                sigFields.forEach((el, i) => {
+                    el.value = sigOriginalValues[i] || '';
+                    el.placeholder = 'Signature';
+                    el.style.border = '';
+                    el.style.borderBottom = '';
+                });
+                showToast('PDF downloaded successfully');
+            }).catch(err => {
+                // Restore elements on error
+                noPrintEls.forEach(el => el.style.display = '');
+                element.style.overflow = '';
+                element.style.maxWidth = '';
+                element.style.width = '';
+                // Restore signature fields
+                sigFields.forEach((el, i) => {
+                    el.value = sigOriginalValues[i] || '';
+                    el.placeholder = 'Signature';
+                    el.style.border = '';
+                    el.style.borderBottom = '';
+                });
+                console.error('PDF generation error:', err);
+                showToast('PDF generation failed — try Print instead');
+            });
+        }
+
+        // =====================================================
+        // UTILITIES
+        // =====================================================
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toastMessage');
+            msgEl.textContent = message;
+            toast.classList.remove('hidden');
+            toast.firstElementChild.className = toast.firstElementChild.className.replace('toast-exit', '') + ' toast-enter';
+            setTimeout(() => {
+                toast.firstElementChild.classList.remove('toast-enter');
+                toast.firstElementChild.classList.add('toast-exit');
+                setTimeout(() => toast.classList.add('hidden'), 300);
+            }, 2500);
+        }
+
+        function updateAutoSaveStatus(status) {
+            const el = document.getElementById('autoSaveStatus');
+            const connectionStatus = useFirebase ? '🟢 Firebase Connected' : '🟡 Local Storage Only';
+            el.textContent = `${connectionStatus} | ${status} at ${new Date().toLocaleTimeString()}`;
+        }
+
+        async function autoSaveToFirebase(data) {
+            if (!useFirebase || !db) return;
+            try {
+                await db.collection(FIREBASE_COLLECTION).doc('autosave').set({
+                    data: data,
+                    savedAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+            } catch (error) {
+                console.error('Firebase auto-save error:', error);
+            }
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // =====================================================
+        // USER AUTHENTICATION
+        // =====================================================
+        let currentUser = null;
+
+        function userLogout() {
+            currentUser = null;
+            localStorage.removeItem('oapf_user');
+            window.location.href = '/login.html';
+        }
+
+        // =====================================================
+        // PARTICIPANT AUTOCOMPLETE
+        // =====================================================
+        let participantMembers = [];
+        let selectedParticipantList = [];
+        let participantSearchTimeout = null;
+        let highlightedIndex = -1;
+
+        async function loadParticipantMembers() {
+            if (participantMembers.length > 0) return;
+            if (!useFirebase || !db) return;
+            try {
+                const snapshot = await db.collection('members').get();
+                participantMembers = [];
+                snapshot.forEach(doc => {
+                    const d = doc.data();
+                    participantMembers.push(d);
+                });
+                participantMembers.sort((a, b) => (a.firstName || '').localeCompare(b.firstName || ''));
+            } catch (e) {
+                console.error('Error loading members for autocomplete:', e);
+            }
+        }
+
+        function debounceParticipantSearch() {
+            clearTimeout(participantSearchTimeout);
+            participantSearchTimeout = setTimeout(searchParticipants, 200);
+        }
+
+        function searchParticipants() {
+            const input = document.getElementById('participantInput');
+            const dropdown = document.getElementById('participantDropdown');
+            const term = input.value.toLowerCase().trim();
+
+            if (term.length < 1) {
+                dropdown.classList.add('hidden');
+                highlightedIndex = -1;
+                return;
+            }
+
+            loadParticipantMembers().then(() => {
+                const matches = participantMembers.filter(m => {
+                    const name = `${m.title || ''} ${m.firstName || ''} ${m.lastName || ''}`.trim();
+                    const alreadySelected = selectedParticipantList.includes(name);
+                    return !alreadySelected && (
+                        (m.firstName && m.firstName.toLowerCase().includes(term)) ||
+                        (m.lastName && m.lastName.toLowerCase().includes(term))
+                    );
+                }).slice(0, 10);
+
+                if (matches.length === 0) {
+                    dropdown.classList.add('hidden');
+                    highlightedIndex = -1;
+                    return;
+                }
+
+                highlightedIndex = -1;
+                dropdown.innerHTML = matches.map((m, i) => {
+                    const displayName = `${m.title || ''} ${m.firstName || ''} ${m.lastName || ''}`.trim();
+                    return `<div class="px-3 py-2 cursor-pointer hover:bg-oapf-light text-sm border-b border-gray-100" data-index="${i}" onclick="selectParticipant('${escapeHtml(displayName)}')" onmouseenter="highlightedIndex=${i};highlightDropdownItem()">
+                        <span class="font-medium">${escapeHtml(m.firstName || '')} ${escapeHtml(m.lastName || '')}</span>
+                        <span class="text-gray-400 text-xs ml-1">${escapeHtml(m.title || '')}</span>
+                    </div>`;
+                }).join('');
+                dropdown.classList.remove('hidden');
+            });
+        }
+
+        function handleParticipantKey(event) {
+            const dropdown = document.getElementById('participantDropdown');
+            const items = dropdown.querySelectorAll('[data-index]');
+
+            if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                highlightedIndex = Math.min(highlightedIndex + 1, items.length - 1);
+                highlightDropdownItem();
+            } else if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                highlightedIndex = Math.max(highlightedIndex - 1, 0);
+                highlightDropdownItem();
+            } else if (event.key === 'Enter') {
+                event.preventDefault();
+                if (highlightedIndex >= 0 && items[highlightedIndex]) {
+                    items[highlightedIndex].click();
+                }
+            } else if (event.key === 'Escape') {
+                dropdown.classList.add('hidden');
+                highlightedIndex = -1;
+            }
+        }
+
+        function highlightDropdownItem() {
+            const dropdown = document.getElementById('participantDropdown');
+            const items = dropdown.querySelectorAll('[data-index]');
+            items.forEach((item, i) => {
+                if (i === highlightedIndex) {
+                    item.classList.add('bg-oapf-light');
+                    item.scrollIntoView({ block: 'nearest' });
+                } else {
+                    item.classList.remove('bg-oapf-light');
+                }
+            });
+        }
+
+        function selectParticipant(name) {
+            if (selectedParticipantList.includes(name)) return;
+            selectedParticipantList.push(name);
+            updateParticipantsDisplay();
+
+            document.getElementById('participantInput').value = '';
+            document.getElementById('participantDropdown').classList.add('hidden');
+            highlightedIndex = -1;
+            document.getElementById('participantInput').focus();
+        }
+
+        function removeParticipant(index) {
+            selectedParticipantList.splice(index, 1);
+            updateParticipantsDisplay();
+        }
+
+        function updateParticipantsDisplay() {
+            const container = document.getElementById('selectedParticipants');
+            container.innerHTML = selectedParticipantList.map((name, i) => `
+                <span class="inline-flex items-center gap-1 bg-oapf-light border border-oapf-border text-oapf-navy text-xs px-2 py-1 rounded-full">
+                    ${escapeHtml(name)}
+                    <button onclick="removeParticipant(${i})" class="text-red-400 hover:text-red-600 font-bold ml-1">&times;</button>
+                </span>
+            `).join('');
+
+            document.getElementById('participantNames').value = selectedParticipantList.join(', ');
+        }
+
+        function toggleAddMemberForm() {
+            const form = document.getElementById('addMemberForm');
+            form.classList.toggle('hidden');
+            if (!form.classList.contains('hidden')) {
+                document.getElementById('newMemberFirstName').focus();
+            }
+        }
+
+        async function saveNewMember() {
+            const firstName = document.getElementById('newMemberFirstName').value.trim();
+            const lastName = document.getElementById('newMemberLastName').value.trim();
+            const contact = document.getElementById('newMemberContact').value.trim();
+            const email = document.getElementById('newMemberEmail').value.trim();
+
+            if (!firstName || !lastName) {
+                showToast('First Name and Last Name are required');
+                return;
+            }
+
+            const newMember = {
+                serialNo: '',
+                dateOfPayment: '',
+                bankReference: '',
+                title: '',
+                firstName: firstName,
+                lastName: lastName,
+                fullName: `${firstName} ${lastName}`,
+                contactNumber: contact,
+                email: email
+            };
+
+            if (useFirebase && db) {
+                try {
+                    await db.collection('members').add({
+                        ...newMember,
+                        importedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                    // Refresh autocomplete cache
+                    participantMembers = [];
+                    showToast(`Member ${firstName} ${lastName} added to database`);
+                } catch (error) {
+                    console.error('Error saving member:', error);
+                    showToast('Error saving member to database');
+                    return;
+                }
+            }
+
+            // Auto-select the new member as participant
+            selectParticipant(`${firstName} ${lastName}`);
+
+            // Clear form and hide
+            document.getElementById('newMemberFirstName').value = '';
+            document.getElementById('newMemberLastName').value = '';
+            document.getElementById('newMemberContact').value = '';
+            document.getElementById('newMemberEmail').value = '';
+            document.getElementById('addMemberForm').classList.add('hidden');
+        }
+
+        // Close dropdown when clicking outside
+        document.addEventListener('click', function(e) {
+            const dropdown = document.getElementById('participantDropdown');
+            const input = document.getElementById('participantInput');
+            if (dropdown && input && !input.contains(e.target) && !dropdown.contains(e.target)) {
+                dropdown.classList.add('hidden');
+            }
+        });
+
+        // =====================================================
+        // MEMBERS PANEL
+        // =====================================================
+        let allMembers = [];
+
+        function openMembersPanel() {
+            document.getElementById('membersPanel').classList.remove('hidden');
+            loadMembersFromFirestore();
+        }
+
+        function closeMembersPanel() {
+            document.getElementById('membersPanel').classList.add('hidden');
+        }
+
+        async function loadMembersFromFirestore() {
+            const list = document.getElementById('membersList');
+            const countEl = document.getElementById('membersCount');
+            
+            list.innerHTML = '<tr><td colspan="7" class="text-center text-gray-500 py-8">Loading members...</td></tr>';
+            
+            console.log('Firebase status:', useFirebase, 'DB:', db);
+            
+            if (!useFirebase || !db) {
+                list.innerHTML = '<tr><td colspan="7" class="text-center text-gray-500 py-8">Firebase not available.</td></tr>';
+                console.error('Firebase not initialized');
+                return;
+            }
+
+            try {
+                console.log('Fetching members from Firestore...');
+                const snapshot = await db.collection('members').get();
+                allMembers = [];
+                
+                console.log('Found', snapshot.size, 'members');
+                
+                snapshot.forEach(doc => {
+                    allMembers.push(doc.data());
+                });
+
+                // Sort by firstName
+                allMembers.sort((a, b) => (a.firstName || '').localeCompare(b.firstName || ''));
+                
+                if (allMembers.length === 0) {
+                    list.innerHTML = '<tr><td colspan="10" class="text-center text-gray-500 py-8">No members in database. Click Import Data to load members.</td></tr>';
+                    countEl.textContent = 'Total: 0 members';
+                } else {
+                    renderMembers(allMembers);
+                    countEl.textContent = `Total: ${allMembers.length} members`;
+                    showToast(`Loaded ${allMembers.length} members`);
+                }
+            } catch (error) {
+                console.error('Error loading members:', error);
+                list.innerHTML = `<tr><td colspan="10" class="text-center text-red-500 py-8">Error: ${error.message}</td></tr>`;
+                showToast('Error loading members: ' + error.message);
+            }
+        }
+
+        function renderMembers(members) {
+            const list = document.getElementById('membersList');
+            
+            if (members.length === 0) {
+                list.innerHTML = '<p class="text-center text-gray-500 py-8">No members found</p>';
+                return;
+            }
+            
+            list.innerHTML = members.map(member => `
+                <tr class="hover:bg-gray-50">
+                    <td class="px-3 py-2">${escapeHtml(member.serialNo || '')}</td>
+                    <td class="px-3 py-2 font-medium">${escapeHtml(member.fullName || '')}</td>
+                    <td class="px-3 py-2">${escapeHtml(member.title || '')}</td>
+                    <td class="px-3 py-2">${escapeHtml(member.firstName || '')}</td>
+                    <td class="px-3 py-2">${escapeHtml(member.lastName || '')}</td>
+                    <td class="px-3 py-2">${escapeHtml(member.designation || '')}</td>
+                    <td class="px-3 py-2 text-xs">${escapeHtml(member.contactNumber || '')}</td>
+                    <td class="px-3 py-2 text-xs">${escapeHtml(member.email || '')}</td>
+                    <td class="px-3 py-2 text-xs">${escapeHtml(member.bankReference || '')}</td>
+                    <td class="px-3 py-2 text-xs">${escapeHtml(member.dateOfPayment || '')}</td>
+                </tr>
+            `).join('');
+        }
+
+        let searchTimeout = null;
+
+        function debounceFilter() {
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(filterMembers, 300);
+        }
+
+        function filterMembers() {
+            const searchTerm = document.getElementById('memberSearch').value.toLowerCase();
+            const filtered = allMembers.filter(member => 
+                (member.firstName && member.firstName.toLowerCase().includes(searchTerm)) ||
+                (member.lastName && member.lastName.toLowerCase().includes(searchTerm))
+            );
+            renderMembers(filtered);
+            document.getElementById('membersCount').textContent = `Showing: ${filtered.length} of ${allMembers.length} members`;
+        }
+
+        async function importMembersToFirestore() {
+            if (!confirm('This will import member data from the JSON file to Firestore. Continue?')) {
+                return;
+            }
+
+            if (!useFirebase || !db) {
+                showToast('Firebase not available');
+                return;
+            }
+
+            try {
+                showToast('Fetching member data...');
+                const response = await fetch('members.json');
+                if (!response.ok) throw new Error('Failed to fetch members.json');
+                const members = await response.json();
+                
+                showToast(`Importing ${members.length} members... Please wait.`);
+                
+                let count = 0;
+                let batch = db.batch();
+                
+                for (const member of members) {
+                    const docRef = db.collection('members').doc();
+                    batch.set(docRef, {
+                        serialNo: String(member.serialNo || ''),
+                        dateOfPayment: String(member.dateOfPayment || ''),
+                        bankReference: String(member.bankReference || ''),
+                        title: String(member.title || ''),
+                        firstName: String(member.firstName || ''),
+                        lastName: String(member.lastName || ''),
+                        fullName: String(member.fullName || ''),
+                        designation: String(member.designation || ''),
+                        contactNumber: String(member.contactNumber || ''),
+                        email: String(member.email || ''),
+                        importedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                    count++;
+                    
+                    // Firestore batch limit is 500
+                    if (count % 450 === 0) {
+                        await batch.commit();
+                        batch = db.batch();
+                        showToast(`Imported ${count} of ${members.length} members...`);
+                    }
+                }
+                
+                // Commit remaining
+                await batch.commit();
+                
+                showToast(`Successfully imported ${count} members!`);
+                loadMembersFromFirestore();
+            } catch (error) {
+                console.error('Error importing members:', error);
+                showToast('Error importing: ' + error.message);
+            }
+        }
+
+        // =====================================================
+        // ADMIN PANEL
+        // =====================================================
+        const ADMIN_CREDENTIALS = {
+            username: 'Ishantha',
+            password: 'Java0218#@'
+        };
+
+        function openAdminPanel() {
+            document.getElementById('adminPanel').classList.remove('hidden');
+            document.getElementById('adminLoginForm').classList.remove('hidden');
+            document.getElementById('adminActions').classList.add('hidden');
+            document.getElementById('adminUsername').value = '';
+            document.getElementById('adminPassword').value = '';
+        }
+
+        function closeAdminPanel() {
+            document.getElementById('adminPanel').classList.add('hidden');
+        }
+
+        function adminLogin() {
+            const username = document.getElementById('adminUsername').value;
+            const password = document.getElementById('adminPassword').value;
+
+            if (username === ADMIN_CREDENTIALS.username && password === ADMIN_CREDENTIALS.password) {
+                document.getElementById('adminLoginForm').classList.add('hidden');
+                document.getElementById('adminActions').classList.remove('hidden');
+                loadCurrentSequence();
+                showToast('Admin logged in');
+            } else {
+                showToast('Invalid credentials');
+            }
+        }
+
+        function adminLogout() {
+            document.getElementById('adminLoginForm').classList.remove('hidden');
+            document.getElementById('adminActions').classList.add('hidden');
+            document.getElementById('adminUsername').value = '';
+            document.getElementById('adminPassword').value = '';
+            showToast('Admin logged out');
+        }
+
+        async function loadCurrentSequence() {
+            const display = document.getElementById('currentSequenceDisplay');
+            display.textContent = 'Loading...';
+
+            try {
+                if (useFirebase && db) {
+                    const doc = await db.collection(DOC_SEQUENCE_COLLECTION).doc(DOC_SEQUENCE_DOC).get();
+                    if (doc.exists) {
+                        const sequence = doc.data().sequence || 0;
+                        display.textContent = `OAPF/ADM/MPN/2026/${String(sequence).padStart(3, '0')} (Next will be ${String(sequence + 1).padStart(3, '0')})`;
+                    } else {
+                        display.textContent = 'Not initialized (will start at 001)';
+                    }
+                } else {
+                    const localNum = localStorage.getItem('doc_sequence_2026') || '0';
+                    display.textContent = `OAPF/ADM/MPN/2026/${String(localNum).padStart(3, '0')} (Next will be ${String(parseInt(localNum) + 1).padStart(3, '0')})`;
+                }
+            } catch (error) {
+                console.error('Error loading sequence:', error);
+                display.textContent = 'Error loading sequence';
+            }
+        }
+
+        async function resetDocumentSequence() {
+            if (!confirm('Are you sure you want to reset the document sequence to 001? This action cannot be undone.')) {
+                return;
+            }
+
+            try {
+                if (useFirebase && db) {
+                    await db.collection(DOC_SEQUENCE_COLLECTION).doc(DOC_SEQUENCE_DOC).set({
+                        sequence: 0,
+                        lastUpdated: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                    showToast('Document sequence reset to 001');
+                } else {
+                    localStorage.setItem('doc_sequence_2026', '0');
+                    showToast('Document sequence reset to 001 (local)');
+                }
+                loadCurrentSequence();
+            } catch (error) {
+                console.error('Error resetting sequence:', error);
+                showToast('Error resetting sequence');
+            }
+        }
+    </script>
+</body>
+</html>

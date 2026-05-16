@@ -1,0 +1,8 @@
+{
+  "dependencies": {
+    "csv-parser": "^3.2.1",
+    "csv-writer": "^1.6.0",
+    "firebase-admin": "^13.10.0",
+    "xlsx": "^0.18.5"
+  }
+}

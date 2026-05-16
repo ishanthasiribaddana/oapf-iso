@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - OAPF Document System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        oapf: {
+                            navy: '#5a0a1e',
+                            blue: '#7a1a30',
+                            gold: '#c9a84c',
+                            maroon: '#800020',
+                            burgundy: '#701830',
+                            light: '#fdf6f7',
+                            border: '#d1b8b8',
+                            header: '#f5e8ea',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gradient-to-br from-oapf-navy to-oapf-burgundy min-h-screen flex items-center justify-center">
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-md mx-4 p-8">
+        <div class="text-center mb-8">
+            <h1 class="text-2xl font-bold text-oapf-navy">OAPF Document System</h1>
+            <p class="text-gray-600 text-sm mt-2">Please login to continue</p>
+        </div>
+        
+        <form onsubmit="handleLogin(event)">
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-1">Username</label>
+                <input type="text" id="username" class="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-oapf-navy" placeholder="Enter username" required>
+            </div>
+            <div class="mb-6">
+                <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                <input type="password" id="password" class="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-oapf-navy" placeholder="Enter password" required>
+            </div>
+            <button type="submit" class="w-full bg-oapf-navy text-white py-2.5 rounded-lg font-semibold hover:bg-oapf-blue transition">Login</button>
+        </form>
+        
+        <p id="error" class="text-red-500 text-sm text-center mt-4 hidden">Invalid username or password</p>
+        
+        <div class="mt-6 text-center">
+            <p class="text-xs text-gray-500">Old Anandians' Professional Forum</p>
+        </div>
+    </div>
+
+    <script>
+        const USERS = [
+            { username: 'msg', password: '0218', role: 'user' },
+            { username: 'Erandi', password: '0218', role: 'user' },
+            { username: 'Ishantha', password: 'Java0218#@', role: 'admin' }
+        ];
+
+        function handleLogin(event) {
+            event.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const errorEl = document.getElementById('error');
+
+            const user = USERS.find(u => u.username === username && u.password === password);
+
+            if (user) {
+                // Store user info in localStorage
+                localStorage.setItem('oapf_user', JSON.stringify(user));
+                // Redirect to main form
+                window.location.href = '/index.html';
+            } else {
+                errorEl.classList.remove('hidden');
+                errorEl.textContent = 'Invalid username or password';
+            }
+        }
+
+        // Check if already logged in
+        window.onload = function() {
+            const user = JSON.parse(localStorage.getItem('oapf_user'));
+            if (user) {
+                window.location.href = '/index.html';
+            }
+        };
+    </script>
+</body>
+</html>
